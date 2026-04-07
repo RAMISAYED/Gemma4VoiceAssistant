@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gemma 4 Voice Assistant</title>
+  <style>
+    :root {
+      --bg: #f2ece2;
+      --panel: #fff9f0;
+      --ink: #1f1b17;
+      --muted: #695e53;
+      --accent: #b45534;
+      --accent-strong: #8f3d22;
+      --line: #deceb9;
+      --assistant: #f9f3ea;
+      --user: #f5decb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, #fff8ee 0%, transparent 35%),
+        linear-gradient(180deg, #f7f1e7 0%, #efe4d5 100%);
+    }
+
+    .app {
+      max-width: 1080px;
+      margin: 24px auto;
+      padding: 0 16px 24px;
+    }
+
+    .hero,
+    .panel {
+      background: rgba(255, 249, 240, 0.94);
+      border: 1px solid rgba(143, 61, 34, 0.12);
+      border-radius: 24px;
+      box-shadow: 0 16px 40px rgba(52, 28, 18, 0.08);
+    }
+
+    .hero {
+      padding: 24px;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      line-height: 1.05;
+    }
+
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 65ch;
+      line-height: 1.55;
+    }
+
+    .statusbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .pill {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.76);
+      padding: 8px 12px;
+      font-size: 0.94rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.1rem;
+    }
+
+    .chat-log {
+      min-height: 460px;
+      max-height: 72vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 4px;
+    }
+
+    .message {
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      padding: 14px 16px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      line-height: 1.55;
+    }
+
+    .message.assistant {
+      background: var(--assistant);
+    }
+
+    .message.user {
+      background: var(--user);
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .field.full {
+      width: 100%;
+    }
+
+    .field.half {
+      flex: 1 1 200px;
+    }
+
+    select,
+    input[type="text"],
+    textarea {
+      width: 100%;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--ink);
+      font: inherit;
+      padding: 12px 14px;
+    }
+
+    textarea {
+      min-height: 150px;
+      resize: vertical;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 16px;
+      font: inherit;
+      cursor: pointer;
+      transition: transform 120ms ease, background 120ms ease, opacity 120ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-strong);
+    }
+
+    button.secondary {
+      background: #efe2d2;
+      color: var(--ink);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 0.94rem;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .chat-log {
+        min-height: 320px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="hero">
+      <h1>Gemma 4 Voice Assistant</h1>
+      <p>Use your local assistant as a hands-free helper on your PC. You can speak in Egyptian Arabic or English, let it answer out loud, and keep it waiting for a wake phrase.</p>
+      <div class="statusbar">
+        <div class="pill" id="serverStatus">Checking local services...</div>
+        <div class="pill" id="micStatus">Microphone idle</div>
+        <div class="pill" id="speakStatus">Voice output idle</div>
+        <div class="pill">Model: <strong>gemma4:e4b</strong></div>
+      </div>
+    </section>
+
+    <section class="layout">
+      <div class="panel">
+        <h2>Conversation</h2>
+        <div class="chat-log" id="chatLog"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Voice Controls</h2>
+        <div class="controls">
+          <div class="row">
+            <div class="field half">
+              <label for="languageSelect">Listening language</label>
+              <select id="languageSelect">
+                <option value="ar-EG" selected>Arabic (Egypt)</option>
+                <option value="en-US">English (US)</option>
+              </select>
+            </div>
+
+            <div class="field half">
+              <label for="voiceSelect">Reply voice</label>
+              <select id="voiceSelect">
+                <option value="ar-EG-SalmaNeural" selected>Egyptian Arabic - Salma</option>
+                <option value="ar-EG-ShakirNeural">Egyptian Arabic - Shakir</option>
+                <option value="en-US-AriaNeural">English - Aria</option>
+                <option value="en-US-JennyNeural">English - Jenny</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field full">
+            <label for="wakePhraseInput">Wake phrase(s), comma-separated</label>
+            <input id="wakePhraseInput" type="text" value="يا جيما, جيما, gemma">
+          </div>
+
+          <div class="field full">
+            <label for="promptInput">Type here if you do not want to speak</label>
+            <textarea id="promptInput" placeholder="Say your request, or type here."></textarea>
+          </div>
+
+          <div class="row">
+            <button class="primary" id="sendBtn">Send</button>
+            <button class="primary" id="listenBtn">Start Assistant</button>
+            <button class="secondary" id="stopBtn" disabled>Stop Assistant</button>
+            <button class="secondary" id="stopVoiceBtn">Stop Speaking</button>
+          </div>
+
+          <label class="toggle">
+            <input type="checkbox" id="speakReplies" checked>
+            Speak replies out loud
+          </label>
+
+          <label class="toggle">
+            <input type="checkbox" id="handsFree" checked>
+            Stay armed for the wake phrase
+          </label>
+
+          <label class="toggle">
+            <input type="checkbox" id="autoSend" checked>
+            Auto-send after final speech recognition
+          </label>
+
+          <p class="hint">Recommended: keep the browser tab open, click Start Assistant once, allow microphone access, then say your wake phrase like <strong>يا جيما</strong> and speak your request after that.</p>
+          <p class="hint" id="hintText"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const chatLog = document.getElementById('chatLog');
+    const promptInput = document.getElementById('promptInput');
+    const languageSelect = document.getElementById('languageSelect');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const wakePhraseInput = document.getElementById('wakePhraseInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const listenBtn = document.getElementById('listenBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const stopVoiceBtn = document.getElementById('stopVoiceBtn');
+    const speakReplies = document.getElementById('speakReplies');
+    const handsFree = document.getElementById('handsFree');
+    const autoSend = document.getElementById('autoSend');
+    const serverStatus = document.getElementById('serverStatus');
+    const micStatus = document.getElementById('micStatus');
+    const speakStatus = document.getElementById('speakStatus');
+    const hintText = document.getElementById('hintText');
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const DEFAULT_WAKE_PHRASES = {
+      'ar-EG': 'يا جيما, جيما, gemma',
+      'en-US': 'hey gemma, gemma',
+    };
+    const DEFAULT_VOICES = {
+      'ar-EG': 'ar-EG-SalmaNeural',
+      'en-US': 'en-US-AriaNeural',
+    };
+
+    const messages = [
+      { role: 'system', content: buildSystemPrompt() },
+    ];
+
+    let recognition = null;
+    let listening = false;
+    let sending = false;
+    let handsFreeArmed = false;
+    let waitingForCommand = false;
+    let stopRequested = false;
+    let pauseForReply = false;
+    let currentAudio = null;
+    let speaking = false;
+    let ttsEnabled = false;
+
+    function buildSystemPrompt() {
+      const lang = languageSelect ? languageSelect.value : 'ar-EG';
+      if (lang === 'ar-EG') {
+        return 'أنتِ جيما، مساعدة شخصية على كمبيوتر ويندوز. اتكلمي بالمصري بشكل طبيعي وواضح. خليكِ عملية، ذكية، ومختصرة، وساعدي المستخدم في مهام الكمبيوتر والتنظيم والشرح. لو الطلب محتاج توضيح، اسألي سؤال واحد فقط.';
+      }
+      return 'You are Gemma, a smart personal desktop assistant for a Windows PC. Be practical, concise, and proactive. Help with computer tasks, planning, writing, and explanations.';
+    }
+
+    function setSystemPrompt() {
+      messages[0] = { role: 'system', content: buildSystemPrompt() };
+    }
+
+    function addMessage(role, text) {
+      const div = document.createElement('div');
+      div.className = `message ${role}`;
+      div.textContent = text;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function setServerStatus(text) {
+      serverStatus.textContent = text;
+    }
+
+    function setMicStatus(text) {
+      micStatus.textContent = text;
+    }
+
+    function setSpeakStatus(text) {
+      speakStatus.textContent = text;
+    }
+
+    function normalizeText(text) {
+      return (text || '')
+        .toLowerCase()
+        .replace(/[.,!?;:()[\]{}"']/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function getWakePhrases() {
+      return wakePhraseInput.value
+        .split(',')
+        .map((phrase) => normalizeText(phrase))
+        .filter(Boolean);
+    }
+
+    function findWakeTrigger(transcript) {
+      const normalizedTranscript = normalizeText(transcript);
+      for (const phrase of getWakePhrases()) {
+        const index = normalizedTranscript.indexOf(phrase);
+        if (index !== -1) {
+          const remainder = normalizedTranscript.slice(index + phrase.length).trim();
+          return { matched: true, remainder };
+        }
+      }
+      return { matched: false, remainder: '' };
+    }
+
+    function stopAudioPlayback() {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.src = '';
+        currentAudio = null;
+      }
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+      speaking = false;
+      setSpeakStatus('Voice output idle');
+    }
+
+    async function playReplyAudio(text) {
+      if (!speakReplies.checked || !text.trim()) {
+        return;
+      }
+
+      try {
+        setSpeakStatus('Speaking reply...');
+        speaking = true;
+
+        const response = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text,
+            voice: voiceSelect.value,
+            rate: languageSelect.value === 'ar-EG' ? '+0%' : '+0%',
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error('Speech output failed');
+        }
+
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        currentAudio = new Audio(url);
+        currentAudio.onended = () => {
+          URL.revokeObjectURL(url);
+          speaking = false;
+          setSpeakStatus('Voice output idle');
+          currentAudio = null;
+          resumeListeningIfNeeded();
+        };
+        currentAudio.onerror = () => {
+          URL.revokeObjectURL(url);
+          speaking = false;
+          setSpeakStatus('Voice output error');
+          currentAudio = null;
+          resumeListeningIfNeeded();
+        };
+        await currentAudio.play();
+      } catch (error) {
+        speaking = false;
+        setSpeakStatus('Voice output blocked or unavailable');
+      }
+    }
+
+    function resumeListeningIfNeeded() {
+      if (!handsFreeArmed || stopRequested || sending || speaking) {
+        return;
+      }
+      waitingForCommand = false;
+      startRecognition('Waiting for wake phrase...');
+    }
+
+    async function checkServer() {
+      try {
+        const response = await fetch('/health');
+        const data = await response.json();
+        ttsEnabled = Boolean(data.tts_enabled);
+        setServerStatus('Local server ready');
+        hintText.textContent = ttsEnabled
+          ? 'Voice output is available. The first click on Start Assistant also unlocks browser audio.'
+          : 'Speech output package is missing, so replies will stay on screen.';
+      } catch (error) {
+        setServerStatus('Local server unavailable');
+        hintText.textContent = 'The local helper server is not responding yet.';
+      }
+    }
+
+    async function sendPrompt(text) {
+      const clean = (text || '').trim();
+      if (!clean || sending) {
+        return;
+      }
+
+      setSystemPrompt();
+      stopAudioPlayback();
+
+      if (listening && recognition) {
+        pauseForReply = true;
+        recognition.stop();
+      }
+
+      sending = true;
+      sendBtn.disabled = true;
+      addMessage('user', clean);
+      messages.push({ role: 'user', content: clean });
+      promptInput.value = '';
+      setServerStatus('Gemma is thinking...');
+
+      try {
+        const response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages }),
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.detail || data.error || 'Unknown error');
+        }
+
+        const reply = data.reply || 'No reply returned.';
+        messages.push({ role: 'assistant', content: reply });
+        addMessage('assistant', reply);
+        setServerStatus('Ready');
+        await playReplyAudio(reply);
+      } catch (error) {
+        addMessage('assistant', `I couldn't reach the local model. ${error.message}`);
+        setServerStatus('Connection problem');
+        resumeListeningIfNeeded();
+      } finally {
+        sending = false;
+        sendBtn.disabled = false;
+        if (!speaking) {
+          resumeListeningIfNeeded();
+        }
+      }
+    }
+
+    function startRecognition(statusText) {
+      if (!recognition || listening || sending || speaking) {
+        return;
+      }
+
+      try {
+        recognition.lang = languageSelect.value;
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.start();
+        setMicStatus(statusText || 'Listening...');
+      } catch (error) {
+        setMicStatus('Microphone could not start');
+      }
+    }
+
+    function stopRecognitionCompletely() {
+      stopRequested = true;
+      handsFreeArmed = false;
+      waitingForCommand = false;
+      pauseForReply = false;
+      if (recognition && listening) {
+        recognition.stop();
+      }
+      stopAudioPlayback();
+      setMicStatus('Microphone idle');
+      listenBtn.disabled = false;
+      stopBtn.disabled = true;
+    }
+
+    function handleFinalTranscript(finalText) {
+      const clean = (finalText || '').trim();
+      if (!clean) {
+        return;
+      }
+
+      if (!handsFree.checked) {
+        promptInput.value = clean;
+        if (autoSend.checked) {
+          sendPrompt(clean);
+        }
+        return;
+      }
+
+      if (waitingForCommand) {
+        waitingForCommand = false;
+        promptInput.value = clean;
+        if (autoSend.checked) {
+          sendPrompt(clean);
+        }
+        return;
+      }
+
+      const wake = findWakeTrigger(clean);
+      if (!wake.matched) {
+        setMicStatus('Waiting for wake phrase...');
+        return;
+      }
+
+      if (wake.remainder) {
+        promptInput.value = wake.remainder;
+        if (autoSend.checked) {
+          sendPrompt(wake.remainder);
+        }
+        return;
+      }
+
+      waitingForCommand = true;
+      setMicStatus('Wake phrase heard. Say your request now...');
+    }
+
+    sendBtn.addEventListener('click', () => sendPrompt(promptInput.value));
+
+    promptInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendPrompt(promptInput.value);
+      }
+    });
+
+    stopVoiceBtn.addEventListener('click', () => {
+      stopAudioPlayback();
+      resumeListeningIfNeeded();
+    });
+
+    languageSelect.addEventListener('change', () => {
+      const recommendedVoice = DEFAULT_VOICES[languageSelect.value];
+      if ([...voiceSelect.options].some((option) => option.value === recommendedVoice)) {
+        voiceSelect.value = recommendedVoice;
+      }
+      wakePhraseInput.value = DEFAULT_WAKE_PHRASES[languageSelect.value];
+      setSystemPrompt();
+    });
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+
+      recognition.onstart = () => {
+        listening = true;
+        stopRequested = false;
+        listenBtn.disabled = true;
+        stopBtn.disabled = false;
+        if (handsFreeArmed) {
+          setMicStatus(waitingForCommand ? 'Waiting for your request...' : 'Waiting for wake phrase...');
+        } else {
+          setMicStatus('Listening...');
+        }
+      };
+
+      recognition.onend = () => {
+        listening = false;
+        if (stopRequested) {
+          setMicStatus('Microphone idle');
+          return;
+        }
+
+        if (pauseForReply) {
+          pauseForReply = false;
+          return;
+        }
+
+        if (handsFreeArmed && !sending && !speaking) {
+          setTimeout(() => startRecognition(waitingForCommand ? 'Waiting for your request...' : 'Waiting for wake phrase...'), 250);
+          return;
+        }
+
+        setMicStatus('Microphone idle');
+        listenBtn.disabled = false;
+        stopBtn.disabled = true;
+      };
+
+      recognition.onerror = (event) => {
+        setMicStatus(`Mic error: ${event.error}`);
+      };
+
+      recognition.onresult = (event) => {
+        let partial = '';
+        let finalText = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const chunk = event.results[i][0].transcript;
+          partial += chunk;
+          if (event.results[i].isFinal) {
+            finalText += chunk;
+          }
+        }
+
+        if (partial.trim()) {
+          promptInput.value = partial.trim();
+        }
+
+        if (finalText.trim()) {
+          handleFinalTranscript(finalText);
+        }
+      };
+
+      listenBtn.addEventListener('click', () => {
+        stopRequested = false;
+        handsFreeArmed = handsFree.checked;
+        waitingForCommand = false;
+        startRecognition(handsFreeArmed ? 'Waiting for wake phrase...' : 'Listening...');
+      });
+
+      stopBtn.addEventListener('click', () => {
+        stopRecognitionCompletely();
+      });
+    } else {
+      listenBtn.disabled = true;
+      stopBtn.disabled = true;
+      setMicStatus('Speech recognition not supported in this browser');
+      hintText.textContent = 'Use Microsoft Edge or Google Chrome for speech input.';
+    }
+
+    addMessage('assistant', 'Voice assistant is ready. Click Start Assistant once, then say your wake phrase like "يا جيما" and give your request.');
+    checkServer();
+  </script>
+</body>
+</html>

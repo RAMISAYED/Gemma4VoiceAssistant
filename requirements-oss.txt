@@ -1,0 +1,15 @@
+customtkinter==5.2.2
+sounddevice==0.5.5
+pillow==12.2.0
+requests==2.33.1
+pyperclip==1.11.0
+pystray==0.19.5
+keyboard==0.13.5
+numpy==1.26.4
+soundfile==0.13.1
+scipy==1.15.3
+faster-whisper==1.2.1
+espeakng-loader==0.2.4
+torch==2.6.0
+torchaudio==2.6.0
+chatterbox-tts==0.1.7

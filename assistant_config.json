@@ -1,0 +1,28 @@
+{
+  "assistant_name": "Rami",
+  "language": "en-US",
+  "voice": "Automatic (match language)",
+  "wake_phrases": [
+    "rami",
+    "hey rami",
+    "يا رامي",
+    "رامي"
+  ],
+  "ollama_model": "gemma4:e4b",
+  "speak_replies": true,
+  "listen_on_startup": true,
+  "listen_timeout_seconds": 10,
+  "context_turns": 6,
+  "input_device_name": "Microphone Array (Xbox NUI Sensor)",
+  "input_device_index": 27,
+  "input_device_api": "Windows WASAPI",
+  "whisper_model": "large-v3-turbo",
+  "whisper_language": "ar",
+  "vision_model": "",
+  "search_roots": [
+    "C:\\Users\\Rami\\Desktop",
+    "C:\\Users\\Rami\\Documents",
+    "C:\\Users\\Rami\\Downloads"
+  ],
+  "workspace_root": "C:\\Users\\Rami\\Desktop"
+}
